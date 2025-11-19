@@ -1,0 +1,89 @@
+#Generate the Synthetic Dataset
+import numpy as np
+
+def generate_dataset(n_samples=10000, n_features=50, anomaly_fraction=0.03):
+    mean = np.zeros(n_features)
+    cov = np.eye(n_features)
+
+    X_normal = np.random.multivariate_normal(mean, cov, n_samples)
+
+    n_anom = int(n_samples * anomaly_fraction)
+    anomalies = X_normal[:n_anom].copy()
+
+    # inject subtle noise
+    anomalies += np.random.normal(0.8, 0.3, size=anomalies.shape)
+
+    X = X_normal.copy()
+    X[:n_anom] = anomalies
+    y = np.zeros(n_samples)
+    y[:n_anom] = 1  # anomaly labels
+
+    return X.astype(np.float32), y
+
+
+#Implement the VAE (PyTorch easiest)
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class VAE(nn.Module):
+    def __init__(self, input_dim=50, latent_dim=8):
+        super().__init__()
+
+        # encoder
+        self.fc1 = nn.Linear(input_dim, 32)
+        self.mu = nn.Linear(32, latent_dim)
+        self.logvar = nn.Linear(32, latent_dim)
+
+        # decoder
+        self.fc2 = nn.Linear(latent_dim, 32)
+        self.fc3 = nn.Linear(32, input_dim)
+
+    def encode(self, x):
+        h = F.relu(self.fc1(x))
+        return self.mu(h), self.logvar(h)
+
+    def reparameterize(self, mu, logvar):
+        eps = torch.randn_like(mu)
+        return mu + eps * torch.exp(0.5 * logvar)
+
+    def decode(self, z):
+        h = F.relu(self.fc2(z))
+        return self.fc3(h)
+
+    def forward(self, x):
+        mu, logvar = self.encode(x)
+        z = self.reparameterize(mu, logvar)
+        return self.decode(z), mu, logvar
+
+#Loss Function (Reconstruction + KL Divergence)
+def vae_loss(x, recon, mu, logvar, beta=1.0):
+    recon_loss = F.mse_loss(recon, x)
+    kl = -0.5 * torch.sum(1 + logvar - mu.pow(2) - logvar.exp()) / x.size(0)
+    return recon_loss + beta * kl, recon_loss, kl
+
+
+
+latents = [2, 4, 8, 16]
+betas = [0.1, 0.5, 1, 2]
+
+results = {}
+
+#train VAE models for each combination and record:
+
+#final reconstruction error
+
+#ROC-AUC
+
+
+
+
+#Evaluate With ROC-AUC
+
+Reconstruction error = anomaly score:
+
+from sklearn.metrics import roc_auc_score
+
+errors = ((X_test - reconstructions)**2).mean(axis=1)
+auc = roc_auc_score(y_test, errors)
+
